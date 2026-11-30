@@ -15,6 +15,7 @@ jobs:
         with:
           path: resources
           key: xray-geodat-
+          enableCrossOsArchive: true
       - name: Check Assets Existence
         id: check-assets
         run: |
@@ -31,9 +32,28 @@ jobs:
               break
             fi
           done
-      - name: Sleep for 90 seconds if Assets Missing
+      # Forks have no scheduled-assets cache, so fetch the same verified
+      # files the upstream scheduled job uses instead of waiting for it.
+      - name: Fetch test assets if cache is missing
         if: steps.check-assets.outputs.missing == 'true'
-        run: sleep 90
+        run: |
+          set -euo pipefail
+          mkdir -p resources
+          for pair in 'geoip/geoip-lite geoip' 'geosite/geosite geosite'; do
+            src="${pair% *}"
+            name="${pair#* }"
+            base="https://raw.githubusercontent.com/XTLS/Xray-rules-dat/release/${src}.dat"
+            curl -fL --retry 3 "$base" -o "resources/${name}.dat"
+            hash="$(curl -fsL --retry 3 "${base}.sha256sum" | awk '{print $1}')"
+            [ "$(sha256sum "resources/${name}.dat" | awk '{print $1}')" = "$hash" ] || { echo "SHA256 mismatch for ${name}.dat"; exit 1; }
+          done
+      - name: Save test assets
+        if: steps.check-assets.outputs.missing == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: resources
+          key: xray-geodat-${{ github.sha }}
+          enableCrossOsArchive: true
 
   check-format-and-proto:
     runs-on: ubuntu-latest
