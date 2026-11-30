@@ -97,7 +97,7 @@ func (o *Outbound) Process(ctx context.Context, link *transport.Link, dialer int
 		return nil
 	})
 	if err != nil {
-		return errors.New("anytls: failed to find an available destination").AtWarning().Base(err)
+		return errors.New("anytls: failed to find an available destination").Base(err)
 	}
 
 	errors.LogInfo(ctx, "tunneling request to ", destination, " via ", dest.NetAddr())
